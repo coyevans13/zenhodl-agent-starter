@@ -2,3 +2,12 @@
 picks.json
 __pycache__/
 .env
+
+.zenhodl-orders/
+*.zip
+*.csv
+*.pem
+*.key
+*.json
+!mcp.json
+!integrations/*.json

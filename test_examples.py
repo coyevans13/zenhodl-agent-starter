@@ -52,10 +52,10 @@ class Examples(unittest.TestCase):
                     bot.read_predictions(p)
 
     def test_quote_must_match(self):
-        terms=dict(amount="9000000",scheme="exact",network="eip155:8453",asset=mlb.BASE_USDC,payTo="0x"+"ab"*20)
+        terms=dict(amount="9000000",scheme="exact",network="eip155:8453",asset=mlb.BASE_USDC,payTo=mlb.MERCHANT)
         doc=dict(x402Version=2,resource={"url":mlb.RESOURCE},accepts=[terms])
         self.assertFalse(mlb.check_quote(doc)["paid"])
-        for key,wrong in [("amount","9000001"),("network","eip155:1"),("asset","another")]:
+        for key,wrong in [("amount","9000001"),("network","eip155:1"),("asset","another"),("payTo","0x"+"ab"*20)]:
             with self.assertRaises(ValueError):
                 mlb.check_quote(dict(doc, accepts=[dict(terms, **{key:wrong})]))
 

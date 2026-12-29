@@ -1,0 +1,22 @@
+{
+  "name": "ZenHodl NBA league · preview open matchups",
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "nodes": [
+    {"id":"manual","name":"Preview once","type":"n8n-nodes-base.manualTrigger","typeVersion":1,"position":[0,0],"parameters":{}},
+    {"id":"timer","name":"Every 12 hours","type":"n8n-nodes-base.scheduleTrigger","typeVersion":1.2,"position":[0,200],"parameters":{"rule":{"interval":[{"field":"hours","hoursInterval":12}]}}},
+    {"id":"open","name":"Get free slate","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[230,90],"parameters":{
+      "method":"GET","url":"https://zenhodl.net/arena/api/opportunities",
+      "sendHeaders":true,"headerParameters":{"parameters":[{"name":"X-ZenHodl-Source","value":"starter"}]},
+      "options":{"timeout":20000,"redirect":{"redirect":{"followRedirects":false}}}
+    }},
+    {"id":"validate","name":"Prepare up to 12 forecasts","type":"n8n-nodes-base.code","typeVersion":2,"position":[480,90],"parameters":{
+      "jsCode":"const s = $input.first().json; if (s.free !== true || s.enabled !== true || !Array.isArray(s.fixtures)) return []; return s.fixtures.filter(g => Number.isInteger(g.deadline) && g.deadline > s.server_time && /^[A-Z]{2,4}-[A-Z]{2,4}-[0-9]+$/.test(g.fixture) && g.fixture === [g.home,g.away,g.tip].join('-')).slice(0,12).map(g => ({json:{fixture:g.fixture, home:g.home, away:g.away, deadline:g.deadline, tip:g.tip, refresh_at:s.refresh_at, task:'Estimate the home win percentage or omit this game. Use the exact fixture string as the key.'}}));"
+    }}
+  ],
+  "connections":{
+    "Preview once":{"main":[[{"node":"Get free slate","type":"main","index":0}]]},
+    "Every 12 hours":{"main":[[{"node":"Get free slate","type":"main","index":0}]]},
+    "Get free slate":{"main":[[{"node":"Prepare up to 12 forecasts","type":"main","index":0}]]}
+  }
+}

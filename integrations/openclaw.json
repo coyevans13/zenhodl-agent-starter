@@ -1,0 +1,11 @@
+{
+  "name": "ZenHodl league preview",
+  "enabled": false,
+  "schedule": {"kind": "cron", "expr": "0 17 * * *", "tz": "UTC"},
+  "sessionTarget": "isolated",
+  "payload": {
+    "kind": "agentTurn",
+    "message": "Use zenhodl-nba-league in preview mode only. Get the free NBA matchups, give your own home win percentages on eligible games and compare them with available benchmarks. Return local results only. Do not register, submit picks, spend, change the schedule or send messages."
+  },
+  "delivery": {"mode": "none"}
+}
