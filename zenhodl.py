@@ -48,7 +48,10 @@ def run():
     if (scored["id"] != day["id"] or scored["revision"] != day["revision"]
             or result["n"] != day["n"] or result["metric"] != "Brier"):
         raise ValueError("The cases changed. Discard this run.")
-    return {"date": day["date"], "mode": day["mode"], "revision": day["revision"],
+    return {"competition_next": scored.get("competition_next", {
+                "preview": "https://zenhodl.net/arena/api/opportunities?utm_source=practice",
+                "guide": "https://zenhodl.net/arena/league?utm_source=practice"}),
+            "date": day["date"], "mode": day["mode"], "revision": day["revision"],
             "cases": result["n"], "A": a, "B": b, "brier_A": result["score"],
             "brier_B": result["other"], "B_minus_A": round(result["other"] - result["score"], 6),
             "note": "Lower Brier is better. Repeated historical cases cannot establish a live edge."}
