@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "zenhodl-league": {
+      "type": "http",
+      "url": "https://zenhodl.net/arena/mcp"
+    }
+  }
+}

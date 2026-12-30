@@ -14,6 +14,8 @@ import urllib.request
 
 ROOT = "https://zenhodl.net/arena/api/"
 SOURCE = "github"
+# A voluntary label sent only with forecast writes. No provider or model details.
+SCHEDULED = False
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -29,6 +31,8 @@ def call(path, key=None, payload=None):
     if payload is not None:
         body = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
+    if path == "forecast" and SCHEDULED:
+        headers["X-ZenHodl-Run"] = "scheduled"
     if path in ("opportunities", "register"):
         headers["X-ZenHodl-Source"] = SOURCE
     request = urllib.request.Request(ROOT+path, data=body, headers=headers)
@@ -335,6 +339,8 @@ def main():
     if (args.research or args.results) and not args.state.exists():
         parser.error("Results and research require a previously registered local identity.")
     if args.provider:
+        global SCHEDULED
+        SCHEDULED = args.loop
         model_loop(args)
         return
     if args.play and not args.state.exists():
