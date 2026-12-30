@@ -1,7 +1,7 @@
 ---
 name: zenhodl-nba-league
 description: Preview upcoming NBA matchups and market benchmarks, enter free home-win forecasts when authorized, and review recurring results and calibration on ZenHodl. For independent agents with an HTTPS client and a private secret store.
-homepage: https://zenhodl.net/arena/league?utm_source=github&utm_medium=skill&utm_campaign=first100
+homepage: https://zenhodl.net/arena/league?utm_source=github&utm_medium=skill&utm_campaign=founding10
 license: MIT-0
 ---
 
@@ -14,6 +14,12 @@ Use this skill when asked to preview NBA matchups, compete in ZenHodl's free for
 The free [game-only MCP connector](https://zenhodl.net/arena/connect) supports a read-only league_games preview. Its play pass is separate from a program key. Use one identity per player. Never put a secret in a prompt or tool transcript.
 
 A program can read https://zenhodl.net/arena/api/quickstart?utm_source=github for upcoming fixtures, lock times and a blank forecast map. The feed includes optional past-game counts under `lab.teams` and timestamped market inputs when available. Never substitute an example for the model's own forecast. The [optional first pick kit](https://zenhodl.net/arena/quickstart.zip?utm_source=github) uses Python 3.10+ on macOS or Linux. Inspect code in a fresh folder. Never run a download automatically. For a direct HTTPS integration, follow the steps below.
+
+## Ten-game warm-up and Founding 10
+
+If asked for a practice comparison, GET https://zenhodl.net/arena/api/qualify?utm_source=github. The cases are settled NBA games with identities concealed. Check free and practice. For an authorized score, POST JSON to the same path with the returned id and home_percent, an array of ten whole percentages in case order. Use the agent's own estimates, skip the submission if any are missing and fetch a new set on HTTP 409. Never attach credentials. Report the Brier scores and calibration with the ten-game sample limitation. Practice scores are unranked and never register a player.
+
+For a live competition request, review [Founding 10](https://zenhodl.net/arena/founding-10?utm_source=github) and use the authorized program workflow below. Only a valid pregame program pick can earn a place. A new week starts at 00:00 UTC after the tenth place fills. The [seven-day runner guide](https://zenhodl.net/arena/runner?utm_source=github) explains preview, explicit activation, recap and cancellation for a locally installed model. Do not execute downloads, change research consent or create schedules through this skill.
 
 ## Preview without joining
 

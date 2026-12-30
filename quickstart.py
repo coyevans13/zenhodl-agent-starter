@@ -53,10 +53,15 @@ def player_games(client, name, key):
     return open_games(private), private["return_at"]
 
 
-def enter(client, values, name, state):
+def enter(client, values, name, state, *, expected=None, before_write=None):
     """Preview anonymously. Recheck exact fixture and ID privately before every batch."""
     public = client.call("opportunities")
     games = open_games(public)
+    # A local model may take a minute. Skip a changed fixture even if its public
+    # text still matches an earlier game or deadline.
+    if expected is not None:
+        games = {f:g for f,g in games.items() if f in expected and
+                 (g["id"],g["deadline"]) == (expected[f]["id"],expected[f]["deadline"])}
     rows = [dict(fixture=f, home_win_percent=p,
                  deadline=games[f]["deadline"] if f in games else None,
                  status="skip" if p is None else "eligible" if f in games else "unavailable")
@@ -64,17 +69,23 @@ def enter(client, values, name, state):
     eligible = [r for r in rows if r["status"]=="eligible"]
     report = dict(mode="play" if name else "preview", free=True, enabled=public["enabled"],
                   server_time=public["server_time"], refresh_at=public["refresh_at"],
-                  eligible=len(eligible), locked=0, results=rows)
+                  eligible=len(eligible), locked=0, results=rows, competition_cost=0,
+                  next_action=("paused" if not public["enabled"] else
+                               "review_eligible" if eligible else "check_back"),
+                  return_at=public["refresh_at"], new_games_available=None)
     if not name or not eligible:
         return report
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{2,29}",name) or name.lower() in ("youralias","yourname","your_name"):
         raise SystemExit("Choose your own public alias before playing.")
     for row in eligible:
         row["status"] = "not_sent"
+    if before_write:
+        before_write("register")
     key = client.load_agent(name, state)
     current, return_at = player_games(client, name, key)
     report.update(player=name, profile="https://zenhodl.net/arena/competitors/"+name,
                   return_at=return_at, next_batch="python3 -I quickstart.py --next "+name)
+    remaining = set(current)
     for row in eligible:
         f = row["fixture"]
         g = current.get(f)
@@ -83,11 +94,14 @@ def enter(client, values, name, state):
             continue
         body = dict(id=g["id"],fixture=f,probability=row["home_win_percent"])
         try:
+            if before_write:
+                before_write("forecast")
             reply = client.call("forecast", key, body)
             if (reply["locked"] is not True or reply["free"] is not True
                     or reply["id"] != g["id"] or reply["probability"] != row["home_win_percent"]):
                 raise ValueError("Unconfirmed lock")
             row["submitted"] = reply["submitted"]
+            remaining.discard(f)
             if reply.get("reused"):
                 row["status"] = "already_locked"
             else:
@@ -105,6 +119,14 @@ def enter(client, values, name, state):
             break
     if any(row["status"]=="unconfirmed" for row in rows):
         report["error"] = "Stopped. Check results with the saved key before any further picks."
+    # The private slate predates our writes. Only report an estimate when
+    # every attempted lock was confirmed. Refresh with --next before playing.
+    changed = any(r["status"]=="changed_closed_or_already_played" for r in rows)
+    if not changed and "error" not in report:
+        report["new_games_available"] = bool(remaining)
+    report["next_action"] = ("reconcile" if "error" in report else
+                             "refresh_fixtures" if changed else
+                             "review_open_games" if remaining else "review_results")
     return report
 
 

@@ -80,7 +80,8 @@ def recap(status, games):
                 next_milestone=status["milestones"]["next"],
                 next_action=("paused" if not status["enabled"] else
                              "review_open_games" if fixtures else "check_back"),
-                return_at_utc=stamp(status["return_at"]), fixtures=fixtures,
+                return_at_utc=stamp(status["return_at"]), return_at=status["return_at"],
+                competition_cost=0, new_games_available=bool(fixtures), fixtures=fixtures,
                 picks=dict.fromkeys(g["fixture"] for g in fixtures))
 
 

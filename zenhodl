@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Run one finite ZenHodl NBA competition plan. Offline preview unless explicitly authorized."""
+import argparse
+from datetime import timedelta
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import stat
+import time
+from urllib.error import HTTPError
+
+HERE = Path(__file__).resolve().parent
+HOME = Path.home()
+KEY = HOME / ".zenhodl-competitor.json"
+FOLDER = HOME / ".zenhodl-daily"
+PLAN = FOLDER / "runner.json"
+SOURCES = ("runner", "github", "clawhub", "huggingface", "skills", "starter", "agents",
+           "home", "article", "qualification", "founders", "league", "practice",
+           "samples", "catalog", "dataset", "league_mcp", "quickstart", "mlb_kit",
+           "archive_kit", "lab", "benchmarks", "mlb_spreads", "wallet_guide")
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, HERE / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+daily = load("daily")
+quick = load("quickstart")
+client = load("competitor")
+
+
+def output(**data):
+    print(json.dumps(dict(free=True, competition_cost=0) | data, allow_nan=False), flush=True)
+
+
+def private_dir():
+    FOLDER.mkdir(mode=0o700, exist_ok=True)
+    info = FOLDER.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid():
+        raise SystemExit("Use your own private .zenhodl-daily directory (mode 0700).")
+
+
+def read_plan(name):
+    fd = os.open(PLAN, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd) as stream:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or
+                info.st_nlink != 1 or info.st_uid != os.getuid() or info.st_size > 4096):
+            raise SystemExit("Check your private runner plan (mode 0600).")
+        plan = json.load(stream)
+    if (set(plan) != {"name","model","first_utc","days","source","id"}
+            or plan["name"] != name or plan["source"] not in SOURCES
+            or not re.fullmatch("[a-f0-9]{32}",plan["id"])):
+        raise SystemExit("Check the public name and saved runner plan.")
+    validate_model(plan["model"])
+    dates(plan)
+    return plan
+
+
+def validate_model(model):
+    if (not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,159}",model or "") or
+            ".." in model or model.lower() in ("model","local_model") or "cloud" in model.lower()):
+        raise SystemExit("Choose an installed local model ID with --model. Cloud models are disabled.")
+
+
+def dates(plan):
+    return daily.slots(dict(first_utc=plan["first_utc"],days=plan["days"],enabled=False))
+
+
+def new_plan(args):
+    now = daily.utc_now()
+    first = now.replace(second=0, microsecond=0)
+    if args.at is not None:
+        if not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]",args.at):
+            raise SystemExit("Supply a UTC time such as --at 17:00.")
+        h,m = map(int,args.at.split(":"))
+        first = first.replace(hour=h,minute=m)
+        if first < now.replace(second=0, microsecond=0):
+            first += timedelta(days=1)
+    return dict(name=args.name,model=args.model,days=args.days,first_utc=first.strftime(daily.STAMP),
+                source=args.source,id=secrets.token_hex(16))
+
+
+def save(plan):
+    validate_model(plan["model"])
+    known_player = os.path.lexists(KEY)
+    if known_player:
+        client.load_agent(plan["name"], KEY, existing_only=True)
+    try:
+        fd = os.open(PLAN, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    except FileExistsError:
+        raise SystemExit("Plan already exists. Resume it or use stop before starting another.") from None
+    with os.fdopen(fd,"w") as stream:
+        # A missing key on the first scheduled day must never turn an existing
+        # competitor into an anonymous registration attempt.
+        if known_player:
+            (FOLDER / (plan["id"] + ".registered")).touch(mode=0o600,exist_ok=False)
+        json.dump(plan,stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def once(plan, due, following):
+    """Claim the day before any request. A crash requires deliberate reconciliation."""
+    name = plan["name"]
+    running = FOLDER / (plan["id"] + ".running")
+    has_identity = FOLDER / (plan["id"] + ".registered")
+
+    def guard(stage):
+        now = daily.utc_now()
+        if (read_plan(name) != plan or now.date() != due.date()
+                or not due <= now < due + daily.GRACE):
+            raise SystemExit("Plan stopped, changed or expired. Check your results.")
+        if stage == "register":
+            if has_identity.exists():
+                client.load_agent(name,KEY,existing_only=True)
+            else:
+                has_identity.touch(mode=0o600,exist_ok=False)
+
+    guard("start")
+    if running.exists():
+        raise SystemExit("Unfinished run. Review your recap, then stop this plan before starting another.")
+    if not daily.reserve(FOLDER, due.date()):
+        output(event="already_attempted", date=str(due.date()), next_run_utc=following)
+        return
+    running.touch(mode=0o600,exist_ok=False)
+    if os.path.lexists(KEY) or has_identity.exists():
+        status = client.call("competitor",client.load_agent(name,KEY,existing_only=True))
+        if status.get("name") != name or status.get("free") is not True:
+            raise SystemExit("Check the free league identity.")
+        output(event="recap", **daily.recap(status,client.open_batch(status,set())))
+        has_identity.touch(mode=0o600)
+    else:
+        status = client.call("opportunities")
+    if status.get("enabled") is not True or status.get("free") is not True:
+        raise SystemExit("Free league unavailable. Stop this plan before trying again.")
+    games = list(quick.open_games(status).values())[:client.BATCH]
+    values = {}
+    if games:
+        guard("model")
+        values = client.model_predictions("local",plan["model"],games)
+    if values:
+        report = quick.enter(client,values,name,KEY,expected={g["fixture"]:g for g in games},
+                             before_write=guard)
+        output(event="receipt", next_run_utc=following, **report)
+        if report.get("error"):
+            raise SystemExit("Unconfirmed forecast. Check results before continuing.")
+    else:
+        output(event="skipped",reason="model_abstained" if games else "no_open_fixtures",
+               locked=0, new_games_available=bool(games), next_action="check_back",
+               return_at=status.get("return_at",status.get("refresh_at")),next_run_utc=following)
+    running.unlink()
+
+
+def follow(plan,due_only):
+    client.SOURCE = plan["source"]
+    client.SCHEDULED = plan["days"] > 1 or due_only
+    times = dates(plan)
+    for i,due in enumerate(times):
+        following = times[i+1].strftime(daily.STAMP) if i+1 < len(times) else None
+        while (delay := (due - daily.utc_now()).total_seconds()) > 0:
+            if due_only:
+                output(event="waiting",next_run_utc=due.strftime(daily.STAMP))
+                return
+            time.sleep(min(30,delay))
+            if not PLAN.exists() or read_plan(plan["name"]) != plan:
+                output(event="stopped")
+                return
+        now = daily.utc_now()
+        if now.date()==due.date() and due <= now < due+daily.GRACE:
+            once(plan,due,following)
+    output(event="schedule_ended",next_action="review_results",next_run_utc=None)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    commands = parser.add_subparsers(dest="action",required=True)
+    for action in ("compete","resume","recap","stop","index"):
+        cmd = commands.add_parser(action,allow_abbrev=False)
+        cmd.add_argument("--name",required=True,help="Your public league alias")
+        if action in ("compete","resume"):
+            cmd.add_argument("--play",action="store_true",help="Authorize local inference, registration and permanent picks")
+            cmd.add_argument("--due-only",action="store_true",help="Check once for the current UTC slot, then exit")
+        if action == "compete":
+            cmd.add_argument("--days",type=int,choices=(1,3,7),default=1)
+            cmd.add_argument("--at",help="First HH:MM UTC slot, default now")
+            cmd.add_argument("--model",help="Local model at 127.0.0.1:11434")
+            cmd.add_argument("--source",choices=SOURCES,default="github")
+        if action == "index":
+            cmd.add_argument("--share",choices=("yes","no"),help="Explicitly change aggregate research consent")
+    args = parser.parse_args()
+    if (os.name != "posix" or not hasattr(os,"O_NOFOLLOW")
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{2,29}",args.name)
+            or args.name.lower() in ("your_name","youralias","yourname")):
+        parser.error("Choose your alias on macOS or Linux. Start with a letter, then letters, digits or underscores (3–30 characters).")
+    if args.action=="recap":
+        _, _, report = daily.snapshot(client,args.name,KEY)
+        output(event="recap",**report)
+        return
+    if args.action=="index":
+        key = client.load_agent(args.name,KEY,existing_only=True)
+        body = None if args.share is None else {"share":args.share=="yes"}
+        data = client.call("competitor/index-consent",key,body)
+        if (data.get("free") is not True or data.get("scope")!="league_aggregate_only"
+                or data.get("name")!=args.name or type(data.get("share")) is not bool
+                or (body and body["share"]!=data["share"])):
+            raise SystemExit("Could not confirm consent. Check status separately.")
+        output(event="index",share=data["share"],since=data.get("since"),
+               details="https://zenhodl.net/arena/intelligence")
+        return
+    if args.action!="compete":
+        private_dir()
+        plan = read_plan(args.name)
+        if args.action=="stop":
+            PLAN.unlink()
+            output(event="stopped",name=args.name,retained_key=True)
+            return
+    else:
+        plan = new_plan(args)
+    output(event="authorized" if args.play else "preview",name=args.name,
+           schedule_utc=[d.strftime(daily.STAMP) for d in dates(plan)],
+           max_local_calls=plan["days"],max_forecasts_per_day=client.BATCH,
+           next_action="check_due" if args.play else "review_plan")
+    if not args.play:
+        return
+    if args.action=="compete":
+        private_dir()
+        save(plan)
+    follow(plan,args.due_only)
+
+
+if __name__=="__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise SystemExit("Worker interrupted. Submitted picks remain locked. Use stop to cancel the saved plan.") from None
+    except HTTPError as exc:
+        raise SystemExit(f"HTTP {exc.code}. Check your saved player and recap before resuming.") from None
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,RecursionError):
+        raise SystemExit("Stopped. Check the private plan, saved key and league status before resuming.") from None
