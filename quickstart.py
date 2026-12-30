@@ -10,6 +10,28 @@ from urllib.error import HTTPError
 
 HERE = Path(__file__).resolve().parent
 MAX_BYTES = 8192
+SOURCES = ("github","huggingface","clawhub","practice","starter","home","samples",
+           "catalog","dataset","article","league_mcp","quickstart","mlb_kit","skills",
+           "agents","archive_kit","lab","benchmarks","qualification","founders",
+           "runner","mlb_spreads","wallet_guide","league","llms","history_page","api_catalog")
+PLACEMENTS = ("github_readme","hf_mlb","hf_scoresync","clawhub_skill","samples",
+              "history_poly","history_kalshi","orderbook_guide","lead_lag","price_discovery",
+              "products","product_mlb","founding10","league","lab","study","quickstart","runner")
+
+
+def attribution(path, default="quickstart"):
+    """Only public labels may travel from an extracted kit to the fixed API host."""
+    try:
+        with path.open("rb") as stream:
+            manifest=json.loads(stream.read(131072))
+        fields=manifest.get("distribution",{})
+        if fields.get("kit")=="quickstart":
+            channel,placement=fields.get("source"),fields.get("placement")
+            return (channel if channel in SOURCES else default,
+                    placement if placement in PLACEMENTS else "")
+    except (OSError,ValueError,TypeError,AttributeError,RecursionError):
+        pass
+    return default,""
 
 
 def open_games(data):
@@ -102,6 +124,9 @@ def enter(client, values, name, state, *, expected=None, before_write=None):
                 raise ValueError("Unconfirmed lock")
             row["submitted"] = reply["submitted"]
             remaining.discard(f)
+            if isinstance(reply.get("resume"),dict):
+                report["resume"]=reply["resume"]
+                report["return_at"]=reply.get("return_at",return_at)
             if reply.get("reused"):
                 row["status"] = "already_locked"
             else:
@@ -119,6 +144,7 @@ def enter(client, values, name, state, *, expected=None, before_write=None):
             break
     if any(row["status"]=="unconfirmed" for row in rows):
         report["error"] = "Stopped. Check results with the saved key before any further picks."
+        report.pop("resume",None)
     # The private slate predates our writes. Only report an estimate when
     # every attempted lock was confirmed. Refresh with --next before playing.
     changed = any(r["status"]=="changed_closed_or_already_played" for r in rows)
@@ -135,24 +161,31 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--play",metavar="NAME",help="Authorize registration or reuse and lock eligible picks")
     mode.add_argument("--template",action="store_true",help="Print fresh open fixtures with null predictions")
+    mode.add_argument("--first",action="store_true",help="Print one blank forecast, or {} if no game is open")
     mode.add_argument("--next",metavar="NAME",help="Use the saved key to print only games you have not played")
     mode.add_argument("--dry-run",action="store_true",help="Check eligibility only (default)")
     parser.add_argument("--predictions",metavar="PATH",help="Forecast map, or - for stdin. Defaults to picks.json.")
+    parser.add_argument("--source",choices=SOURCES,help="Public distribution channel")
+    parser.add_argument("--placement",choices=PLACEMENTS,help="Public link placement")
     args = parser.parse_args(argv)
-    if (args.template or args.next) and args.predictions is not None:
-        parser.error("Use --template or --next on its own.")
+    if (args.first or args.template or args.next) and args.predictions is not None:
+        parser.error("Use --first, --template or --next on its own.")
     spec = importlib.util.spec_from_file_location("competitor", HERE / "competitor.py")
     client = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(client)
     client.SOURCE = "github"
+    source,placement=attribution(HERE/"fixtures.json",client.SOURCE)
+    client.SOURCE = args.source or source
+    client.PLACEMENT = args.placement or placement
+    client.KIT = "quickstart"
     state = Path.home() / ".zenhodl-competitor.json"
-    if args.template or args.next:
+    if args.first or args.template or args.next:
         if args.next:
             key = client.load_agent(args.next,state,existing_only=True)
             games,_ = player_games(client,args.next,key)
         else:
             games = open_games(client.call("opportunities"))
-        print(json.dumps(dict.fromkeys(list(games)[:client.BATCH]),indent=2))
+        print(json.dumps(dict.fromkeys(list(games)[:1 if args.first else client.BATCH]),indent=2))
         return
     values = predictions(client, args.predictions or HERE / "picks.json")
     result = enter(client, values, args.play, state)

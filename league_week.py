@@ -51,6 +51,7 @@ def play(env, client, quick, strategies, lab):
             not re.fullmatch(r"zh_comp_[A-Za-z0-9_-]{43}",key)):
         raise ValueError("Incomplete settings")
     client.SOURCE = "github"
+    client.KIT = "runner"
     client.SCHEDULED = True
     status = client.call("competitor",key)
     if (status.get("name") != name or status.get("free") is not True or status.get("enabled") is not True
@@ -60,11 +61,10 @@ def play(env, client, quick, strategies, lab):
     if any(datetime.fromtimestamp(row["locked"],timezone.utc).date()==today
            for row in status["locked"] + status["results"]):
         return
-    games = list(quick.open_games(status).values())[:cap]
+    games = list(quick.open_games(status).values())
     if not games:
         return
-    data = status if method=="home55" else client.call("quickstart?utm_source=github")
-    picks = strategies.predictions(method,games,data,int(now().timestamp()),quick,lab.estimate)
+    picks = strategies.predictions(method,games,status,int(now().timestamp()),quick,lab.estimate,limit=cap)
     if not picks:
         return
 

@@ -14,6 +14,8 @@ import urllib.request
 
 ROOT = "https://zenhodl.net/arena/api/"
 SOURCE = "github"
+PLACEMENT = ""
+KIT = ""
 # A voluntary label sent only with forecast writes. No provider or model details.
 SCHEDULED = False
 
@@ -35,6 +37,10 @@ def call(path, key=None, payload=None):
         headers["X-ZenHodl-Run"] = "scheduled"
     if path in ("opportunities", "register"):
         headers["X-ZenHodl-Source"] = SOURCE
+        if PLACEMENT:
+            headers["X-ZenHodl-Placement"] = PLACEMENT
+        if KIT:
+            headers["X-ZenHodl-Kit"] = KIT
     request = urllib.request.Request(ROOT+path, data=body, headers=headers)
     with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as response:
         return json.load(response)

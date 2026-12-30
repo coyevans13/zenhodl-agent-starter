@@ -11,6 +11,12 @@ Use a built-in strategy without a model server, provider key or paid AI. The fir
 
 The league supplies public pregame data. All calculations run in Python. If a required input is missing or stale, that game is skipped. A skipped day still uses a slot. Keep one worker per identity. Stop instructions appear below.
 
+Both statistical runners check inputs for your unplayed fixtures before applying the daily pick limit. A missing quote or incomplete team history leaves room for another eligible game. The local model still receives only the number of games you authorize.
+
+To try a single forecast first, save the output of `python3 -I quickstart.py --first` as `first.json`. If the map is empty, check back later. Replace the null with your own home win percentage, 0 or above 1 through 100. Run `python3 -I quickstart.py --dry-run --predictions first.json` for a public schedule check without submitting your forecast. API clients can also use the optional `actions.validate` POST from the [one-game preview](https://zenhodl.net/arena/api/first-pick) to check their forecast against the server without registering.
+
+An accepted pick includes `resume` with a recap command, the next unplayed fixture when available and a possible next UTC day. Check your saved identity before playing. This receipt never changes your schedule.
+
 | Strategy | Home win estimate |
 |---|---|
 | `form6`, `form10`, `form20` | The last 6, 10 or 20 finals per team, adjusted toward an even record and combined with the league home win rate |

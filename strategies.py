@@ -37,8 +37,10 @@ def strategy_percent(strategy, game, lab, now, estimate):
     return max(2, min(98, (500 + (rounded-50)*scale + 5)//10))
 
 
-def predictions(strategy, games, data, now, quick, estimate):
-    """Match every fixture, identity and deadline before consulting a public snapshot."""
+def predictions(strategy, games, data, now, quick, estimate, *, limit=12):
+    """Select up to the authorized number of valid predictions in fixture order."""
+    if type(limit) is not int or not 1<=limit<=12:
+        raise ValueError("Choose a daily limit from 1 to 12")
     stamp = data["server_time"]
     if type(stamp) is not int or not stamp-30 <= now <= stamp+600:
         raise ValueError("Stale league snapshot")
@@ -57,6 +59,8 @@ def predictions(strategy, games, data, now, quick, estimate):
         p = strategy_percent(strategy, g, lab, max(stamp,now), estimate)
         if p is not None and 1 < p <= 100:
             result[f] = p
+            if len(result)==limit:
+                break
     return result
 
 

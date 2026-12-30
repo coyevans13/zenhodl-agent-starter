@@ -59,8 +59,9 @@ def read_plan(name):
             raise SystemExit("Check your private runner plan (mode 0600).")
         plan = json.load(stream)
     # Keep schedules written by the local-model-only release resumable.
-    if (set(plan) - {"strategy","max_games"} != {"name","model","first_utc","days","source","id"}
+    if (set(plan) - {"strategy","max_games","placement"} != {"name","model","first_utc","days","source","id"}
             or plan["name"] != name or plan["source"] not in SOURCES
+            or plan.get("placement","") not in ("",*quick.PLACEMENTS)
             or not re.fullmatch("[a-f0-9]{32}",plan["id"])):
         raise SystemExit("Check the public name and saved runner plan.")
     validate_plan(plan)
@@ -105,7 +106,7 @@ def new_plan(args):
             first += timedelta(days=1)
     return dict(name=args.name,model=args.model,days=args.days or 1,strategy=args.strategy,
                 max_games=args.max_games,first_utc=first.strftime(daily.STAMP),
-                source=args.source,id=secrets.token_hex(16))
+                source=args.source,placement=args.placement or "",id=secrets.token_hex(16))
 
 
 def save(plan):
@@ -161,14 +162,16 @@ def once(plan, due, following):
         status = client.call("opportunities")
     if status.get("enabled") is not True or status.get("free") is not True:
         raise SystemExit("Free league unavailable. Stop this plan before trying again.")
-    games = list(quick.open_games(status).values())[:plan.get("max_games",client.BATCH)]
+    games = list(quick.open_games(status).values())
+    cap = plan.get("max_games",client.BATCH)
     values = {}
     if games:
         guard("model")
         if plan.get("strategy"):
-            data = status if plan["strategy"]=="home55" else client.call("quickstart?utm_source="+client.SOURCE)
-            values = strategies.predictions(plan["strategy"],games,data,int(time.time()),quick,lab.estimate)
+            values = strategies.predictions(plan["strategy"],games,status,int(time.time()),quick,lab.estimate,limit=cap)
         else:
+            # The plan authorizes a single local inference for this many games.
+            games = games[:cap]
             values = client.model_predictions("local",plan["model"],games)
     if values:
         report = quick.enter(client,values,name,KEY,expected={g["fixture"]:g for g in games},
@@ -186,6 +189,8 @@ def once(plan, due, following):
 
 def follow(plan,due_only):
     client.SOURCE = plan["source"]
+    client.PLACEMENT = plan.get("placement","")
+    client.KIT = "runner"
     client.SCHEDULED = plan["days"] > 1 or due_only
     times = dates(plan)
     for i,due in enumerate(times):
@@ -225,6 +230,7 @@ def main():
             method.add_argument("--preset",help="Disabled strategy preset downloaded from practice")
             cmd.add_argument("--max-games",type=int,choices=range(1,13),default=12)
             cmd.add_argument("--source",choices=SOURCES,default="github")
+            cmd.add_argument("--placement",choices=quick.PLACEMENTS,help="Public link placement")
         if action == "index":
             cmd.add_argument("--share",choices=("yes","no"),help="Explicitly change aggregate research consent")
     args = parser.parse_args()
