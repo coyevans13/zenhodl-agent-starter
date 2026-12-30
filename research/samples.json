@@ -1,0 +1,143 @@
+{
+  "esports": {
+    "bytes": 28678,
+    "edition": "through-2026-12-26-reviewed-20261229",
+    "first_ts": 1793685475.644479,
+    "format": "kalshi_depth",
+    "last_ts": 1793745175.230763,
+    "rows": 384,
+    "series": [
+      {
+        "first_ts": 1793685475.644479,
+        "id": "KXCS2GAME-26NOV020630ESBNOI-NOI",
+        "last_ts": 1793686810.3959072,
+        "max_gap_s": 44.488549,
+        "rows": 192,
+        "snapshots": 32,
+        "source": {
+          "member": "kalshi_esports_orderbook/depth/kalshi_depth_2026-11-03.parquet",
+          "sha256": "aeb8db8393e28adafb7bde45f6c1ad9c3637aa9d4407bc83aafd923599e937d2"
+        },
+        "sport": "CS2"
+      },
+      {
+        "first_ts": 1793743093.5711942,
+        "id": "KXLOLGAME-26NOV031700IGTES-IG",
+        "last_ts": 1793745175.230763,
+        "max_gap_s": 108.869118,
+        "rows": 192,
+        "snapshots": 32,
+        "source": {
+          "member": "kalshi_esports_orderbook/depth/kalshi_depth_2026-11-03.parquet",
+          "sha256": "aeb8db8393e28adafb7bde45f6c1ad9c3637aa9d4407bc83aafd923599e937d2"
+        },
+        "sport": "LOL"
+      }
+    ],
+    "sha256": "f75c8f480f0b10501a36da9bf1fbcfe1ac3958e63f312f2704313220db1a8212",
+    "snapshots": 64,
+    "url": "/static/samples/series/kalshi_esports_orderbook.csv"
+  },
+  "execution": {
+    "bytes": 29758,
+    "edition": "through-2026-12-26-reviewed-20261229",
+    "first_ts": 1791935975.790475,
+    "format": "kalshi_depth",
+    "last_ts": 1791947113.6929972,
+    "rows": 384,
+    "series": [
+      {
+        "first_ts": 1791945713.4850922,
+        "id": "KXNBA1HTOTAL-26OCT13GSWLAL-118",
+        "last_ts": 1791947113.6929972,
+        "max_gap_s": 54.716099,
+        "rows": 192,
+        "snapshots": 32,
+        "source": {
+          "member": "kalshi_nba_orderbook/depth/kalshi_depth_2026-10-14.parquet",
+          "sha256": "4ccedda3fdf2267b01057d7bd34bf199789fdad60a5b00f3c34f97b4959efc21"
+        },
+        "sport": "NBA"
+      },
+      {
+        "first_ts": 1791935975.790475,
+        "id": "KXNBAGAME-26OCT13CLEORL-ORL",
+        "last_ts": 1791937491.369322,
+        "max_gap_s": 87.356144,
+        "rows": 192,
+        "snapshots": 32,
+        "source": {
+          "member": "kalshi_nba_orderbook/depth/kalshi_depth_2026-10-14.parquet",
+          "sha256": "4ccedda3fdf2267b01057d7bd34bf199789fdad60a5b00f3c34f97b4959efc21"
+        },
+        "sport": "NBA"
+      }
+    ],
+    "sha256": "73a7b898ed7fc7e44eeb08c98d59f5d61fbf20e0f1c6991e76fe4ea961b8257a",
+    "snapshots": 64,
+    "url": "/static/samples/series/kalshi_nba_orderbook.csv"
+  },
+  "maker": {
+    "bytes": 28829,
+    "edition": "tryout-2026-07-18_2026-07-19-reviewed-20261003",
+    "first_ts": 1784436657.540832,
+    "format": "kalshi_depth",
+    "last_ts": 1784440357.4709492,
+    "rows": 383,
+    "series": [
+      {
+        "first_ts": 1784436657.540832,
+        "id": "KXAFLGAME-26JUL190115BULGCS-BUL",
+        "last_ts": 1784437959.457058,
+        "max_gap_s": 43.249692,
+        "rows": 192,
+        "snapshots": 32,
+        "source": {
+          "member": "kalshi_micro_tryout/depth/kalshi_depth_2026-07-19.parquet",
+          "sha256": "ee6fc318fad824726f456e24267275f74a8c8228e3f75bbacca8f3058baec183"
+        },
+        "sport": "AFL"
+      },
+      {
+        "first_ts": 1784439027.011004,
+        "id": "KXAFLGAME-26JUL190115BULGCS-GCS",
+        "last_ts": 1784440357.4709492,
+        "max_gap_s": 43.634012,
+        "rows": 191,
+        "snapshots": 32,
+        "source": {
+          "member": "kalshi_micro_tryout/depth/kalshi_depth_2026-07-19.parquet",
+          "sha256": "ee6fc318fad824726f456e24267275f74a8c8228e3f75bbacca8f3058baec183"
+        },
+        "sport": "AFL"
+      }
+    ],
+    "sha256": "f90764c89fc0f769643f1ef522a987cd4f7005cb42bfc029edd266a251109eb6",
+    "snapshots": 64,
+    "url": "/static/samples/series/kalshi_micro_tryout.csv"
+  },
+  "mlb": {
+    "bytes": 110091,
+    "distinct_times": 1204,
+    "edition": "slice-2026-06-21_2026-06-22-reviewed-20261003",
+    "first_ts": 1782000027.733581,
+    "format": "matched",
+    "last_ts": 1782078960.100181,
+    "rows": 1204,
+    "sha256": "1e8ac941e2b974c6aa5bcd8a3d801aba2a68a3bf54203f19889668e90128e717",
+    "time_field": "ts",
+    "url": "/static/samples/mlb_ari_min.csv"
+  },
+  "outcomes": {
+    "bytes": 160837,
+    "distinct_times": 585,
+    "edition": "1.0-2026-06",
+    "first_ts": 1766963150.870422,
+    "format": "outcomes",
+    "last_ts": 1769782372.621247,
+    "rows": 1000,
+    "sha256": "e450ffca9c9a3cc1c60f2a30599a07a140388bc317d9dfffbd731f0b11726785",
+    "time_field": "last_tick_utc",
+    "url": "/static/samples/kalshi_settled_sample.csv"
+  }
+}

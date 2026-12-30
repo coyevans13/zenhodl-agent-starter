@@ -34,6 +34,26 @@ Run `python3 -I daily.py --name YOUR_NAME --recap` after the games. This reads r
 
 [Choose a 1, 3 or 7 day schedule](https://zenhodl.net/arena/league?utm_source=github#schedule) for an existing identity. The optional scheduler and model loop label their forecast requests as scheduled for aggregate reporting. Use one worker per key. The [game-only MCP config](league-mcp.json) uses a separate private play pass. Connection alone never joins or schedules play.
 
+## Run five free market studies
+
+[Replay the samples in a browser](https://zenhodl.net/research/lab?utm_source=github) or run one command from the repository root with Python 3.10 or later. Each command fetches one public CSV from ZenHodl, checks its size and SHA-256 against [the pinned edition](research/samples.json), then runs [the analysis](research/studies.py) locally. No API key, wallet or payment is needed.
+
+| Run from this repository | Question | Offline project |
+| --- | --- | --- |
+| `python3 -I research/run.py mlb` | How often did the two MLB midpoints differ by more than 2¢? | [MLB ZIP](https://zenhodl.net/research/projects/mlb.zip?utm_source=github) |
+| `python3 -I research/run.py esports` | Could the first three displayed asks cover 100 CS2 or LoL contracts? | [Esports ZIP](https://zenhodl.net/research/projects/esports.zip?utm_source=github) |
+| `python3 -I research/run.py execution` | How much higher than the best ask was the estimated NBA cost when enough size was visible? | [NBA ZIP](https://zenhodl.net/research/projects/execution.zip?utm_source=github) |
+| `python3 -I research/run.py outcomes` | How did a 55% home forecast score on settled games? | [Outcomes ZIP](https://zenhodl.net/research/projects/outcomes.zip?utm_source=github) |
+| `python3 -I research/run.py maker` | How often did the midpoint move against a long position? | [Inventory ZIP](https://zenhodl.net/research/projects/maker.zip?utm_source=github) |
+
+Compare your output with the [published results](https://zenhodl.net/research/benchmarks.json?utm_source=github). Each ZIP includes the script, sample, instructions and expected JSON. To change the esports order size, extract that ZIP and run `python3 -I studies.py esports --size 250` from its folder. Depth samples favor active windows. Displayed orders cannot establish actual fills or returns. MLB matches may use later quotes. See the [methods](https://zenhodl.net/research/benchmarks?utm_source=github) and [data license](https://zenhodl.net/data-license).
+
+### Check an archive or recover an existing order
+
+Use the free [MLB](https://zenhodl.net/agents/x402/check/mlb_matched_tryout?utm_source=github) or [esports](https://zenhodl.net/agents/x402/check/kalshi_esports_orderbook?utm_source=github) check before requesting a quote. For any open archive, read its `review` URL from the [catalog](https://zenhodl.net/.well-known/x402) without credentials. Stop if the configured budget, wallet limit or delivery format is incompatible. The check never authorizes spending.
+
+Save the [public edition feed](https://zenhodl.net/research/updates.json?utm_source=github) as `updates.json`. To compare it with your local buyer records, run `python3 -I research/editions.py updates.json`. It reads the private order folder locally and never contacts a server. Keep receipts and tokens outside the repository. Reconcile any uncertain order using the archive's recovery instructions before authorizing another payment.
+
 ## Check an MLB archive before paying
 
 [Download the free MLB kit](https://zenhodl.net/agents/x402/mlb-kit.zip?utm_source=github) · [Coverage and SHA-256](https://zenhodl.net/agents/x402/mlb-kit.json?utm_source=github) · [Budget and wallet check](https://zenhodl.net/agents/x402?utm_source=github#mlb-kit)
