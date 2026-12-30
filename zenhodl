@@ -2,6 +2,7 @@
 """Run one finite ZenHodl NBA competition plan. Offline preview unless explicitly authorized."""
 import argparse
 from datetime import timedelta
+from http.client import HTTPException
 import importlib.util
 import json
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import stat
+import sys
 import time
 from urllib.error import HTTPError
 
@@ -33,6 +35,8 @@ def load(name):
 daily = load("daily")
 quick = load("quickstart")
 client = load("competitor")
+strategies = load("strategies")
+lab = load("forecast_lab")
 
 
 def output(**data):
@@ -54,11 +58,12 @@ def read_plan(name):
                 info.st_nlink != 1 or info.st_uid != os.getuid() or info.st_size > 4096):
             raise SystemExit("Check your private runner plan (mode 0600).")
         plan = json.load(stream)
-    if (set(plan) != {"name","model","first_utc","days","source","id"}
+    # Keep schedules written by the local-model-only release resumable.
+    if (set(plan) - {"strategy","max_games"} != {"name","model","first_utc","days","source","id"}
             or plan["name"] != name or plan["source"] not in SOURCES
             or not re.fullmatch("[a-f0-9]{32}",plan["id"])):
         raise SystemExit("Check the public name and saved runner plan.")
-    validate_model(plan["model"])
+    validate_plan(plan)
     dates(plan)
     return plan
 
@@ -69,11 +74,26 @@ def validate_model(model):
         raise SystemExit("Choose an installed local model ID with --model. Cloud models are disabled.")
 
 
+def validate_plan(plan):
+    cap = plan.get("max_games",client.BATCH)
+    if type(cap) is not int or not 1 <= cap <= client.BATCH:
+        raise SystemExit("Choose between 1 and 12 games per day.")
+    if plan.get("strategy") is None:
+        validate_model(plan["model"])
+    elif plan["strategy"] not in strategies.CHOICES or plan["model"] is not None:
+        raise SystemExit("Choose one statistical strategy or one local model.")
+
+
 def dates(plan):
     return daily.slots(dict(first_utc=plan["first_utc"],days=plan["days"],enabled=False))
 
 
 def new_plan(args):
+    if args.preset:
+        if args.days is not None:
+            raise SystemExit("The preset already sets the number of days.")
+        preset = strategies.read_preset(args.preset)
+        args.days, args.strategy = preset["days"], preset["strategy"]
     now = daily.utc_now()
     first = now.replace(second=0, microsecond=0)
     if args.at is not None:
@@ -83,12 +103,13 @@ def new_plan(args):
         first = first.replace(hour=h,minute=m)
         if first < now.replace(second=0, microsecond=0):
             first += timedelta(days=1)
-    return dict(name=args.name,model=args.model,days=args.days,first_utc=first.strftime(daily.STAMP),
+    return dict(name=args.name,model=args.model,days=args.days or 1,strategy=args.strategy,
+                max_games=args.max_games,first_utc=first.strftime(daily.STAMP),
                 source=args.source,id=secrets.token_hex(16))
 
 
 def save(plan):
-    validate_model(plan["model"])
+    validate_plan(plan)
     known_player = os.path.lexists(KEY)
     if known_player:
         client.load_agent(plan["name"], KEY, existing_only=True)
@@ -131,20 +152,24 @@ def once(plan, due, following):
         return
     running.touch(mode=0o600,exist_ok=False)
     if os.path.lexists(KEY) or has_identity.exists():
-        status = client.call("competitor",client.load_agent(name,KEY,existing_only=True))
-        if status.get("name") != name or status.get("free") is not True:
-            raise SystemExit("Check the free league identity.")
-        output(event="recap", **daily.recap(status,client.open_batch(status,set())))
+        key = client.load_agent(name,KEY,existing_only=True)
+        status = client.call("competitor",key)
+        _, report = daily.private_recap(client,name,KEY,key,status)
+        output(event="recap", **report)
         has_identity.touch(mode=0o600)
     else:
         status = client.call("opportunities")
     if status.get("enabled") is not True or status.get("free") is not True:
         raise SystemExit("Free league unavailable. Stop this plan before trying again.")
-    games = list(quick.open_games(status).values())[:client.BATCH]
+    games = list(quick.open_games(status).values())[:plan.get("max_games",client.BATCH)]
     values = {}
     if games:
         guard("model")
-        values = client.model_predictions("local",plan["model"],games)
+        if plan.get("strategy"):
+            data = status if plan["strategy"]=="home55" else client.call("quickstart?utm_source="+client.SOURCE)
+            values = strategies.predictions(plan["strategy"],games,data,int(time.time()),quick,lab.estimate)
+        else:
+            values = client.model_predictions("local",plan["model"],games)
     if values:
         report = quick.enter(client,values,name,KEY,expected={g["fixture"]:g for g in games},
                              before_write=guard)
@@ -152,7 +177,8 @@ def once(plan, due, following):
         if report.get("error"):
             raise SystemExit("Unconfirmed forecast. Check results before continuing.")
     else:
-        output(event="skipped",reason="model_abstained" if games else "no_open_fixtures",
+        output(event="skipped",reason=("no_open_fixtures" if not games else
+                 "missing_strategy_inputs" if plan.get("strategy") else "model_abstained"),
                locked=0, new_games_available=bool(games), next_action="check_back",
                return_at=status.get("return_at",status.get("refresh_at")),next_run_utc=following)
     running.unlink()
@@ -184,13 +210,20 @@ def main():
     for action in ("compete","resume","recap","stop","index"):
         cmd = commands.add_parser(action,allow_abbrev=False)
         cmd.add_argument("--name",required=True,help="Your public league alias")
+        if action == "recap":
+            cmd.add_argument("--reviewed",type=daily.reviewed_ids,metavar="ID[,ID...]",
+                             help="Save only these reviewed game IDs on this device")
         if action in ("compete","resume"):
             cmd.add_argument("--play",action="store_true",help="Authorize local inference, registration and permanent picks")
             cmd.add_argument("--due-only",action="store_true",help="Check once for the current UTC slot, then exit")
         if action == "compete":
-            cmd.add_argument("--days",type=int,choices=(1,3,7),default=1)
+            cmd.add_argument("--days",type=int,choices=(1,3,7))
             cmd.add_argument("--at",help="First HH:MM UTC slot, default now")
-            cmd.add_argument("--model",help="Local model at 127.0.0.1:11434")
+            method = cmd.add_mutually_exclusive_group()
+            method.add_argument("--model",help="Local model at 127.0.0.1:11434")
+            method.add_argument("--strategy",choices=strategies.CHOICES,help="Compute statistical forecasts locally")
+            method.add_argument("--preset",help="Disabled strategy preset downloaded from practice")
+            cmd.add_argument("--max-games",type=int,choices=range(1,13),default=12)
             cmd.add_argument("--source",choices=SOURCES,default="github")
         if action == "index":
             cmd.add_argument("--share",choices=("yes","no"),help="Explicitly change aggregate research consent")
@@ -200,8 +233,8 @@ def main():
             or args.name.lower() in ("your_name","youralias","yourname")):
         parser.error("Choose your alias on macOS or Linux. Start with a letter, then letters, digits or underscores (3–30 characters).")
     if args.action=="recap":
-        _, _, report = daily.snapshot(client,args.name,KEY)
-        output(event="recap",**report)
+        _, _, report = daily.snapshot(client,args.name,KEY,args.reviewed or ())
+        output(event="recap",public_record="https://zenhodl.net/arena/competitors/"+args.name,**report)
         return
     if args.action=="index":
         key = client.load_agent(args.name,KEY,existing_only=True)
@@ -223,9 +256,13 @@ def main():
             return
     else:
         plan = new_plan(args)
+    if args.play:
+        validate_plan(plan)
+    method = plan.get("strategy")
     output(event="authorized" if args.play else "preview",name=args.name,
            schedule_utc=[d.strftime(daily.STAMP) for d in dates(plan)],
-           max_local_calls=plan["days"],max_forecasts_per_day=client.BATCH,
+           strategy=method,offline_example_percent=strategies.example(method,lab.estimate) if method else None,
+           max_local_calls=0 if method else plan["days"],max_forecasts_per_day=plan.get("max_games",client.BATCH),
            next_action="check_due" if args.play else "review_plan")
     if not args.play:
         return
@@ -240,7 +277,15 @@ if __name__=="__main__":
         main()
     except KeyboardInterrupt:
         raise SystemExit("Worker interrupted. Submitted picks remain locked. Use stop to cancel the saved plan.") from None
+    except SystemExit as exc:
+        if sys.argv[1:2] == ["recap"] and isinstance(exc.code,str):
+            daily.recap_error(exc)
+        raise
     except HTTPError as exc:
+        if sys.argv[1:2] == ["recap"]:
+            daily.recap_error(exc)
         raise SystemExit(f"HTTP {exc.code}. Check your saved player and recap before resuming.") from None
-    except (OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,RecursionError):
+    except (OSError,HTTPException,ValueError,TypeError,KeyError,AttributeError,OverflowError,RecursionError) as exc:
+        if sys.argv[1:2] == ["recap"]:
+            daily.recap_error(exc)
         raise SystemExit("Stopped. Check the private plan, saved key and league status before resuming.") from None

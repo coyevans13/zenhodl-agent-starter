@@ -274,7 +274,8 @@ def model_loop(args):
         games = open_batch(status,attempted)
         delay = max(60,min(1800,status["return_at" if key else "refresh_at"]-status["server_time"]))
         if key:
-            print(json.dumps({k:status.get(k) for k in ("profile","lifetime","pending","return_at")}),flush=True)
+            print(json.dumps({k:status.get(k) for k in ("profile","lifetime","pending","return_at",
+                "forecast_status","review_hint","return_brief")}),flush=True)
         if games:
             remaining -= 1
             attempted.update(g["fixture"] for g in games)

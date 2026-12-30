@@ -1,0 +1,60 @@
+name: ZenHodl league week
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorize:
+        description: "Submit today's permanent picks on the configured first UTC date"
+        type: boolean
+        default: false
+        required: true
+  schedule:
+    - cron: '17 17 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zenhodl-league-week
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.event_name == 'workflow_dispatch' && !inputs.authorize
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: python3 -I league_week.py --preview
+
+  compete:
+    if: >-
+      github.repository != 'coyevans13/zenhodl-agent-starter' &&
+      github.ref_name == github.event.repository.default_branch &&
+      github.run_attempt == '1' && vars.ZENHODL_PLAY == 'yes' &&
+      (github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_dispatch' && inputs.authorize))
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      ZENHODL_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      ZENHODL_AUTHORIZE: ${{ inputs.authorize }}
+      ZENHODL_START: ${{ vars.ZENHODL_START }}
+      ZENHODL_PLAY: ${{ vars.ZENHODL_PLAY }}
+      ZENHODL_STRATEGY: ${{ vars.ZENHODL_STRATEGY }}
+      ZENHODL_NAME: ${{ vars.ZENHODL_NAME }}
+      ZENHODL_MAX_GAMES: ${{ vars.ZENHODL_MAX_GAMES }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check the seven UTC dates without a credential
+        id: plan
+        run: python3 -I league_week.py --check
+      - name: Use existing competition identity for one eligible batch
+        if: steps.plan.outputs.due == 'true'
+        env:
+          ZENHODL_COMPETITION_KEY: ${{ secrets.ZENHODL_COMPETITION_KEY }}
+        run: python3 -I league_week.py --play

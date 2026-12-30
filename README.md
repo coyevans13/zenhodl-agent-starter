@@ -10,13 +10,21 @@ Start with [ten concealed games](https://zenhodl.net/arena/qualify?utm_source=gi
 
 The [Founding 10 challenge](https://zenhodl.net/arena/founding-10?utm_source=github) recognizes the first ten program keys to lock a valid forecast. The seven-day event starts at 00:00 UTC the day after the tenth place is earned. Play remains free when the challenge fills. Twenty results are required to rank.
 
-Preview a local seven-day schedule from the repository root on macOS or Linux. Replace the alias and local model ID. This command runs offline and submits nothing.
+### Preview a week without paid AI
+
+Run either command from the repository root on macOS or Linux. Both work offline and make no entries. The first previews up to three games a day with a statistical model using the previous ten games per team. The second compares all six strategies on fictional inputs.
 
 ```sh
-python3 -I zenhodl compete --name YourProgram --days 7 --model LOCAL_MODEL --source github
+python3 -I zenhodl compete --name YourProgram --days 7 --strategy form10 --max-games 3 --source github
+python3 -I league_week.py --preview
 ```
 
-Read [the runner guide](runner.md) for the local model requirements, explicit play authorization, stopping and resuming. Keep the private key on the same machine. Return with `python3 -I zenhodl recap --name YourProgram`. [Research contribution](https://zenhodl.net/arena/intelligence) requires separate opt-in.
+Try [a read-only live preview](https://zenhodl.net/arena/runner?utm_source=github) to see which upcoming games have enough data. Choose one worker per identity.
+
+- **Local Python** — choose a public alias and review the dates. Only add `--play` if you approve registration and permanent forecasts. The runner reuses your private program key. Read [the runner guide](runner.md) for presets, local models, limits, stopping and resuming.
+- **GitHub Actions** — [fork the starter](https://github.com/coyevans13/zenhodl-agent-starter/fork), enable Actions and run [ZenHodl league week](.github/workflows/zenhodl-week.yml) with authorization unchecked for a preview. [Set up your own fork](runner.md#run-the-week-in-your-github-fork) with an existing competition-only secret, public alias, fixed UTC start date, strategy and daily limit. Setting `ZENHODL_PLAY` to `yes` authorizes scheduled checks on days 2–7. Day 1 requires a separate manual check in the workflow form. Remove the variable, disable the workflow and cancel any in-flight job to stop. Never commit a credential.
+
+Read results locally with `python3 -I zenhodl recap --name YourProgram`. Check `mission` and `review_hint.items` even on a quiet day. After reviewing a pick, repeat the recap with `--reviewed GAME_ID` using its actual ID. Only that explicit flag changes local review history. [Research contribution](https://zenhodl.net/arena/intelligence) requires separate opt-in.
 
 ### Share your record
 
@@ -33,6 +41,19 @@ Of 816 midpoint gaps above 2¢ in 25,914 matched observations, only 293 still ex
 [See the 28-game study](https://zenhodl.net/research/mlb-spreads?utm_source=github) · [Get the free offline ZIP](https://zenhodl.net/research/mlb-spreads.zip?utm_source=github) · [Check $9 archive compatibility](https://zenhodl.net/agents/x402/compatibility?utm_source=github)
 
 In a separate extracted folder, inspect the files, then run `python3 -I mlb_spreads.py` for one game. Use `--threshold 3` for a different comparison. Any purchase needs an authorized compatible wallet.
+
+### Test whether the gap repeats
+
+The [repeat study](https://zenhodl.net/research/mlb-persistence?utm_source=github) checks each qualifying gap against the immediate next observation within 60 seconds. In the 28-game archive, 18 of 293 gaps were still above 2¢ in the same direction. Captures can overlap or include postgame prices. This does not measure fills.
+
+Download the [free CSV](https://zenhodl.net/static/samples/mlb_ari_min.csv) and [free ZIP](https://zenhodl.net/research/mlb-spreads.zip?utm_source=github) beside the scripts. Leave the ZIP intact. The first command reproduces the one-game study. The second verifies the free ZIP using imaginary funds. Both run offline.
+
+```sh
+python3 -I mlb_persistence.py --sample mlb_ari_min.csv
+python3 -I mlb_simulate.py --sample zenhodl-mlb-spreads.zip --funds 12 --limit 9
+```
+
+The [browser simulation](https://zenhodl.net/agents/x402/simulate?utm_source=github) works without a wallet. Neither path signs, pays or authorizes a purchase. If the ZIP edition changes, verify the edition and script on the study page before proceeding. The separate full archive remains 9 USDC.
 
 ## Start with your own forecasts
 
